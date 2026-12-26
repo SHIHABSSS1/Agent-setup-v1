@@ -1,18 +1,28 @@
 # OpenCode + Next.js Agent Setup (checked 26 Dec 2026)
 
 You are setting up my OpenCode environment for professional Next.js work.
-Follow the steps in order. Verified against OpenCode v2.6.7 on Debian 13 arm64.
+This is a **pre-approved, non-interactive runbook** verified against OpenCode
+v2.6.7 on Debian 13 arm64. Follow it end to end without asking for extra
+confirmation, then provide the final report in §7.
 
 ## 0. Rules
+
 - Audit first: skills, agents, commands, plugins, hooks, MCP servers, AGENTS.md.
-- Back up all OpenCode config before any change.
-- Run `opencode --version` and read the official docs for that version.
-- Never print or overwrite secrets, API keys or MCP auth.
-- Ask me before deleting anything or enabling hooks.
+- Back up all OpenCode config before any change, for example:
+  `umask 077; mkdir -p /tmp/opencode; tar -czf "/tmp/opencode/opencode-config-pre-setup-$(date +%s).tar.gz" -C "$HOME/.config/opencode" .`
+- Never print or overwrite secrets, API keys or MCP auth (for example
+  `~/.config/opencode/service.json`).
 - Never say something works unless you tested it.
 - Do not modify project source code during setup.
+- **Pre-approved decisions — do not ask again:** install ECC with hooks
+  (`--enable-hooks`), remove ECC's duplicate `accessibility` and `seo` skills
+  while keeping the addyosmani v2.0 copies, preserve existing MCP servers,
+  MCP auth, and `AGENTS.md`, and update the setup repo afterward.
+- Only stop to ask if a required action would delete/overwrite something
+  outside the paths named in this guide, or if credentials/secrets are missing.
 
 ## 1. Skills
+
 Add `-g` for a global install (verified: skills land in `~/.agents/skills`,
 which OpenCode discovers). Use `-y` for non-interactive runs.
 Run `npx skills add <repo> --list` if a name fails, and `npx skills ls -g`
@@ -46,15 +56,20 @@ npx skills add millionco/react-doctor -g -a opencode -y --skill react-doctor
 ```
 
 Notes:
+
 - `impeccable` installs into `~/.config/opencode/skills/impeccable` plus the
   `/impeccable` command in `~/.config/opencode/commands/impeccable.md`.
   OpenCode has no Impeccable design hook; the skill, detector CLI and commands work.
 - `addyosmani/web-quality-skills` adds `accessibility`, `best-practices`,
   `core-web-vitals`, `performance`, `seo`, `web-quality-audit`.
 - `vercel-labs/agent-skills` also has `react-native-skills`; skipped for web-only work.
-- These 33 skills were installed globally on 26 Dec 2026.
+- These 33 skills were installed globally on 26 Dec 2026 and verified present
+  in `~/.agents/skills` (33 directories).
+- ECC (see §5) also ships `accessibility` and `seo`; keep the addyosmani v2.0
+  copies and delete the ECC duplicates as specified in §5.
 
 Optional, only if the audit shows a real gap:
+
 - `addyosmani/agent-skills` extras: `browser-testing-with-devtools`,
   `frontend-ui-engineering`, `shipping-and-launch`,
   `observability-and-instrumentation`, `test-driven-development`,
@@ -73,6 +88,7 @@ Optional, only if the audit shows a real gap:
   audit first.
 
 ## 2. MCP servers
+
 Verified on OpenCode v2.6.7: add servers with the CLI so it writes the V2
 `mcp.servers` format, or merge into `~/.config/opencode/opencode.json`
 without replacing other keys. Do not overwrite existing MCP auth.
@@ -119,6 +135,7 @@ npx shadcn@latest mcp init --client opencode
 ```
 
 Optional, add only if needed:
+
 - Vercel MCP: `opencode mcp add --global --url https://mcp.vercel.com vercel`
   then `opencode mcp auth vercel` (remote OAuth; docs/project/deploy/analytics tools).
 - GitHub MCP: `github/github-mcp-server`, remote
@@ -135,10 +152,10 @@ Optional, add only if needed:
 | chrome-devtools | Console, network, performance traces, a11y/SEO audits |
 | playwright | User flows and cross-browser testing |
 
-Verify with `opencode mcp list` (all four tested connected; local `npx`
-servers may show `pending` until their package is cached the first time).
-If too many tools fill the context, disable playwright or chrome-devtools
-globally with `"disabled": true` and enable per project/agent.
+Verify with `opencode mcp list` (all four tested connected on 26 Dec 2026;
+local `npx` servers may show `pending` until their package is cached the first
+time). If too many tools fill the context, disable playwright or
+chrome-devtools globally with `"disabled": true` and enable per project/agent.
 
 ## 3. Browser and test tools
 
@@ -162,13 +179,15 @@ Lighthouse 13.9.1. Run Lighthouse on a production build
 (`next build && next start`), not `next dev`.
 In containers/root environments where Chrome cannot sandbox, pass
 `agent-browser --args "--no-sandbox" open <url>` and
-`lighthouse <url> --chrome-flags="--headless --no-sandbox"`.
+`lighthouse <url> --chrome-flags="--headless --no-sandbox --disable-dev-shm-usage"`.
 
 ## 4. Security tools
+
 Install for my OS from official docs: Gitleaks, Semgrep, Trivy, OWASP ZAP.
 Optional (beta): `pipx install --pip-args=--pre njordscan`
 
 Verified installed 26 Dec 2026 on Debian 13 arm64:
+
 - Gitleaks 8.30.1 (release binary) — smoke test: `gitleaks dir <dir>`
 - Semgrep 1.190.0 (`uv tool install semgrep`) — smoke test:
   `semgrep scan --config p/python <file>` (`--config auto --metrics=off` errors)
@@ -182,7 +201,10 @@ In this sandbox `apt-get install` as root failed, so release binaries/tarballs
 and `uv` were used instead. `njordscan` was not installed.
 
 ## 5. ECC (Everything Claude Code)
-OpenCode support is beta and includes only part of ECC.
+
+OpenCode support is beta and includes only part of ECC. Hooks are
+**pre-approved**; install with `--enable-hooks` without pausing for approval.
+Verified 26 Dec 2026 with ECC plugin v2.2.3 on OpenCode v2.6.7.
 
 ```bash
 git clone https://github.com/affaan-m/ECC.git
@@ -190,28 +212,107 @@ cd ECC
 npm install
 npm run build:opencode
 ./install.sh --profile full --target opencode --enable-hooks --dry-run
+./install.sh --profile full --target opencode --enable-hooks
 ```
 
-Verified 26 Dec 2026: the dry-run planned 1253 operations under
-`~/.config/opencode` (677 skill files, 326 scripts, 105 commands, 19 agents,
-64 dist files, 26 prompts, 10 tools, 10 hook files, 5 plugins, plus
-`opencode.json`, `AGENTS.md` and package metadata).
+The dry-run planned 1,253 operations under `~/.config/opencode`; the real
+install exited 0 and wrote `~/.config/opencode/ecc-install-state.json`.
 
-- Show me the dry-run result and wait for approval, then run without `--dry-run`.
-- Dry-run/apply requires an explicit hook decision: `--enable-hooks` or `--no-hooks`.
-- The plan writes `~/.config/opencode/opencode.json`; back it up and merge
-  your MCP servers instead of letting ECC overwrite them.
-- Use one install method only. Do not also add the `ecc-universal` plugin.
-- ECC ships its own chrome-devtools MCP (`mcp-configs/mcp-servers.json`).
-  Keep only one chrome-devtools MCP.
-- If a skill duplicates an existing one, compare both and keep the better one.
-  Keep complementary skills.
-- Unsupported features: full Claude Code parity, native OpenCode hooks/agents
-  parity (beta adapter). List anything else the dry-run shows as skipped.
+### Required post-install steps
+
+1. **Install ECC plugin dependencies** (needed for custom tools):
+
+   ```bash
+   cd ~/.config/opencode
+   npm ci --omit=dev --no-audit --no-fund
+   ```
+
+   This installs `zod`. Without it, the ECC plugin logs
+   `could not load ECC tool module ... Cannot find package 'zod'` and disables
+   the `changed-files` and `dependency-analyzer` tools.
+
+2. **Preserve existing config and merge the V2 config**:
+   - Back up existing `~/.config/opencode/opencode.json` and keep `mcp.servers`,
+     existing MCP auth (`service.json`), and `AGENTS.md`.
+   - ECC's `.opencode/opencode.json` is legacy V1: `agent`, `prompt`, `tools`,
+     `permission`. OpenCode v2.6.7 ignores V1 `agent` entries, so convert to
+     the V2 schema with top-level keys `$schema`, `instructions`, `mcp`,
+     `agents` (plural).
+   - For each ECC agent except `build` (the built-in `build` agent already
+     exists):
+     - rename `prompt: "{file:prompts/agents/<name>.txt}"` to
+       `system: "{file:prompts/agents/<name>.txt}"`
+     - keep `description` and `mode` (`subagent`)
+     - translate `tools` restrictions into `permissions`:
+       `write: false` / `edit: false` →
+       `{"action":"edit","resource":"*","effect":"deny"}`;
+       `bash: false` → `{"action":"shell","resource":"*","effect":"deny"}`;
+       `read: false` → `{"action":"read","resource":"*","effect":"deny"}`.
+       V2 defaults to allow-all, so only deny rules need adding. Observed:
+       12 of 26 ECC config agents are edit-deny read-only.
+   - Keep `instructions` pointing at
+     `~/.config/opencode/instructions/INSTRUCTIONS.md`.
+   - Do not add legacy top-level keys `agent`, `command`, `permission`, or
+     `skills`; markdown commands/agents/skills are auto-discovered from
+     `~/.config/opencode/{commands,agents,skills}`.
+   - Keep exactly the four MCP servers from §2. Do not merge ECC's
+     `mcp-configs/mcp-servers.json` chrome-devtools server; there must be only
+     one chrome-devtools MCP.
+
+3. **Remove duplicate ECC skills** (pre-approved):
+   - ECC installs `accessibility` and `seo`, which collide with the addyosmani
+     v2.0 copies in `~/.agents/skills`.
+   - Keep the addyosmani copies (14,358 / 13,977 bytes; evidence-led audit
+     workflow; WCAG/A11Y and structured-data reference files) and delete the
+     shorter ECC copies:
+
+     ```bash
+     rm -rf ~/.config/opencode/skills/accessibility ~/.config/opencode/skills/seo
+     ```
+
+4. **Verify ECC**:
+
+   ```bash
+   opencode debug agents   # 52 total agents; all 26 ECC config agents present
+   opencode mcp list       # all 4 MCP servers connected
+   ```
+
+   Direct plugin smoke check (Node import of
+   `~/.config/opencode/plugins/ecc-hooks.ts` calling `setup()`): registers
+   `tool.hook` `execute.before` and `execute.after`, `shell.hook`
+   `create.before`, `session.hook` `compaction`, `permission.hook` `evaluate`,
+   and `tool.transform` adding `changed-files` and `dependency-analyzer`.
+   OpenCode's log also records `loading plugin .../ecc-hooks.ts` with no plugin
+   errors after `npm ci`.
+
+Counts observed after install and dedupe:
+
+- Agents: 52 total via `opencode debug agents` = 26 config-defined ECC agents
+  + 19 ECC markdown agents + 7 built-ins.
+- Commands: 106 markdown files (105 ECC + `/impeccable`); 105 loaded, with
+  `astra-review.md` skipped (see below).
+- Skills: 327 directories in `~/.config/opencode/skills` (326 ECC + Impeccable)
+  and 33 in `~/.agents/skills`; zero name collisions remain.
+- ECC files: 26 prompts, 326 scripts, 10 tools, 10 hook files, 5 plugin files,
+  64 dist files.
+
+### Unsupported / compatibility notes
+
+- `commands/astra-review.md` is skipped by OpenCode v2.6.7 because its
+  frontmatter `model: opus` fails the `provider/model` regex. It is also
+  Claude-only (Opus/Fable model aliases and `~/.claude` script paths), so leave
+  it skipped and list it as unsupported.
+- Full Claude Code parity and Claude-only ECC hooks/agents are not supported.
+  OpenCode uses the beta ECC plugin adapter (`plugins/ecc-hooks.ts`).
+- Impeccable has no OpenCode design hook; its skill, detector CLI and commands work.
+- Do not also add the `ecc-universal` plugin manually; the ECC install supplies it.
 
 ## 6. AGENTS.md
+
 Merge into my existing file (global file: `~/.config/opencode/AGENTS.md`;
-create it if missing). Keep it short, with no duplicates.
+create it if missing). Keep it short, with no duplicates. Verified 26 Dec 2026:
+the ECC install preserved the existing `AGENTS.md` unchanged (SHA-256 matched
+the pre-install backup).
 
 - Next.js: read the bundled docs in `node_modules/next/dist/docs/` before coding.
   Server Components by default. Keep Next.js and React patched.
@@ -226,8 +327,10 @@ create it if missing). Keep it short, with no duplicates.
 - Report findings as Critical, High, Medium or Low.
 
 ## 7. Final report
+
 Give me: installed, preserved, removed duplicates, resolved conflicts,
 MCP status, unsupported features, failures, and a before/after summary.
+Include exact verification counts/outputs and report environment failures honestly.
 
 ## Appendix: research notes (stars checked 26 Dec 2026)
 
@@ -239,7 +342,7 @@ MCP status, unsupported features, failures, and a before/after summary.
 | shadcn-ui/ui | 131,635 | `shadcn`, `migrate-radix-to-base` installed |
 | pbakaus/impeccable | 130,978 | Installed; OpenCode-native design skill + `/impeccable` |
 | addyosmani/agent-skills | 126,781 | 5 core skills installed; extras optional |
-| addyosmani/web-quality-skills | 3,372 | 6 quality/audit skills installed |
+| addyosmani/web-quality-skills | 3,372 | 6 quality/audit skills installed; kept its `accessibility`/`seo` over ECC duplicates |
 | millionco/react-doctor | 15,367 | `react-doctor` installed |
 | vercel-labs/agent-browser | 56,845 | CLI, browser and skill installed |
 | vercel/next-devtools-mcp | 839 | Installed (thin connector to Next.js 16+ `/_next/mcp`) |
@@ -254,7 +357,7 @@ MCP status, unsupported features, failures, and a before/after summary.
 | Leonxlnx/taste-skill | 133,653 | Skipped: overlaps with impeccable |
 | miqdadbadjuber/anti-slop | 11,888 | Skipped: overlaps with impeccable |
 | ciembor/agent-rules-books | 3,572 | Optional book-derived rules |
-| affaan-m/ECC | 329,089 | Dry-run only; awaiting approval |
+| affaan-m/ECC | 329,089 | Installed with hooks (v2.2.3, full profile); 26 config agents, 19 markdown agents, 327 config skills after dedupe, 105/106 commands loaded |
 | supabase/mcp | 3,075 | Stack-specific optional |
 | cloudflare/mcp-server-cloudflare | 4,555 | Stack-specific optional |
 | neondatabase/mcp-server-neon | 674 | Stack-specific optional |
