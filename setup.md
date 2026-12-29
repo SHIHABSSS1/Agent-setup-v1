@@ -1,9 +1,10 @@
-# OpenCode + Next.js Agent Setup (checked 26 Dec 2026)
+# OpenCode + Next.js Agent Setup (checked 26 Dec 2026, updated 29 Dec 2026)
 
 You are setting up my OpenCode environment for professional Next.js work.
 This is a **pre-approved, non-interactive runbook** verified against OpenCode
-v2.6.7 on Debian 13 arm64. Follow it end to end without asking for extra
-confirmation, then provide the final report in §7.
+v2.6.7 on Debian 13 arm64 and updated 29 Dec 2026 with REA 7.2.0. Follow it
+end to end without asking for extra confirmation, then provide the final report
+in §7.
 
 ## 0. Rules
 
@@ -16,8 +17,13 @@ confirmation, then provide the final report in §7.
 - Do not modify project source code during setup.
 - **Pre-approved decisions — do not ask again:** install ECC with hooks
   (`--enable-hooks`), remove ECC's duplicate `accessibility` and `seo` skills
-  while keeping the addyosmani v2.0 copies, preserve existing MCP servers,
-  MCP auth, and `AGENTS.md`, and update the setup repo afterward.
+  while keeping the addyosmani v2.0 copies, install/connect REA with
+  `npx rea-agents@latest setup --client opencode --skill` (no native analysis
+  engines), preserve existing MCP servers, MCP auth, and `AGENTS.md`, and
+  update the setup repo afterward.
+- Do not install optional REA native analysis providers (Ghidra, IDA, jadx,
+  Kuna, Hopper) without explicit approval; the REA CLI, MCP server and skill
+  work without them.
 - Only stop to ask if a required action would delete/overwrite something
   outside the paths named in this guide, or if credentials/secrets are missing.
 
@@ -101,7 +107,9 @@ opencode mcp add --global playwright -- npx -y @playwright/mcp@latest --isolated
 ```
 
 Resulting V2 config (servers are enabled by default; set `"disabled": true`
-to turn one off — there is no `"enabled": true` in V2):
+to turn one off — there is no `"enabled": true` in V2). The `rea` entry is
+written by `npx rea-agents@latest setup` (see §2.1); the launcher path below
+is the verified 29 Dec 2026 value:
 
 ```json
 {
@@ -122,6 +130,15 @@ to turn one off — there is no `"enabled": true` in V2):
       "playwright": {
         "type": "local",
         "command": ["npx", "-y", "@playwright/mcp@latest", "--isolated"]
+      },
+      "rea": {
+        "type": "local",
+        "command": [
+          "/home/shihab/.config/nvm/versions/node/v26.15.1/bin/node",
+          "/home/shihab/.npm/_npx/af752b90495482d7/node_modules/.bin/rea",
+          "mcp"
+        ],
+        "disabled": false
       }
     }
   }
@@ -151,11 +168,101 @@ Optional, add only if needed:
 | context7 | Current library docs |
 | chrome-devtools | Console, network, performance traces, a11y/SEO audits |
 | playwright | User flows and cross-browser testing |
+| rea | Reverse engineering shipped artifacts, binaries, JS/Electron apps, browser pages (288 tools) |
 
-Verify with `opencode mcp list` (all four tested connected on 26 Dec 2026;
-local `npx` servers may show `pending` until their package is cached the first
-time). If too many tools fill the context, disable playwright or
-chrome-devtools globally with `"disabled": true` and enable per project/agent.
+Verify with `opencode mcp list` (all five tested connected on 29 Dec 2026:
+chrome-devtools, context7, next-devtools, playwright, rea; local `npx` servers
+may show `pending` until their package is cached the first time). If too many
+tools fill the context, disable playwright or chrome-devtools globally with
+`"disabled": true` and enable per project/agent.
+
+### 2.1 REA (Reverse Engineer Anything)
+
+REA (`morluto/rea`, npm package `rea-agents` 7.2.0, MIT) connects OpenCode to
+reverse-engineering tools for native binaries, JavaScript/Electron apps,
+.NET assemblies, and websites. It requires Node `^22.23.4 || ^24.22.1 ||
+>=26.12.1` (verified on Node 26.15.1). Install and connect it from a trusted
+folder outside the project you plan to analyze:
+
+```bash
+cd /tmp/opencode
+npx -y rea-agents@latest setup --dry-run --client opencode --skill  # show plan
+npx -y rea-agents@latest setup --client opencode --skill            # apply after approval
+```
+
+`--dry-run` prints the resolved plan without writing; interactive setup asks
+for approval, or `--yes` approves non-interactively. `--client opencode`
+selects OpenCode, and `--skill` installs/updates the bundled skill. Setup
+backs up `~/.config/opencode/opencode.json` to
+`~/.config/opencode/opencode.json.rea.backup` before writing.
+
+What setup registers and installs (verified 29 Dec 2026, rea-agents 7.2.0,
+OpenCode v2.6.7, Debian 13 arm64):
+
+- MCP server `rea` in `~/.config/opencode/opencode.json` under
+  `mcp.servers.rea`: `"type": "local"`, `"disabled": false`, command
+  `[node, <npx-cache>/node_modules/.bin/rea, "mcp"]` using the active Node
+  binary and its `npx` cache path. It is written by `rea setup`; do not
+  hand-edit it unless repairing a broken launcher.
+- Skill `reverse-engineer-anything` v64 (288 tools) in
+  `~/.agents/skills/reverse-engineer-anything` (OpenCode discovers
+  `~/.agents/skills` automatically). Total global skills in `~/.agents/skills`:
+  34 after adding REA.
+- No analysis engines by default.
+
+If OpenCode's config is rebuilt manually, the launcher equivalent to upstream
+`mcp.json` is:
+
+```json
+{
+  "mcp": {
+    "servers": {
+      "rea": {
+        "type": "local",
+        "command": ["npx", "-y", "rea-agents@7.2.0", "mcp"]
+      }
+    }
+  }
+}
+```
+
+Verify the installation:
+
+```bash
+opencode mcp list
+npx -y rea-agents@latest doctor --client opencode --skill
+npx -y rea-agents@latest mcp doctor
+```
+
+Expected and observed 29 Dec 2026:
+
+- `opencode mcp list`: `✓ rea connected` (all 5 MCP servers connected); the
+  OpenCode session loaded the `rea` MCP server with 288 tools.
+- `rea doctor --client opencode --skill`: `healthy: true`; OpenCode
+  registration at `/home/shihab/.config/opencode/opencode.json` aligned and
+  owned; skill `installed_version: "64"`, `installed_tool_count: 288`,
+  `state: aligned`.
+- `rea mcp doctor`: `healthy: true`, `adapter: production-stdio`, 288/288 tools,
+  6/6 prompts, matching catalog digest.
+
+Notes:
+
+- `environment_healthy: false` is expected when no native analysis engine is
+  configured. `rea doctor` reports Ghidra (`GHIDRA_INSTALL_DIR`), IDA
+  (`REA_IDA_MCP_CONFIG`), jadx (`REA_JADX_MCP_JAR`), and Kuna
+  (`REA_KUNA_COMMAND`) as `not_configured` / `missing_analysis_engine`.
+  Automated Hopper setup requires an x86_64 host on a supported distro and is
+  unavailable on Debian 13 arm64. Ask before installing any engine; the CLI,
+  MCP server, skill and JS/browser/desktop workflows work without them.
+- Troubleshooting: if `opencode mcp list` reports
+  `rea failed: Cannot find module .../node_modules/.bin/rea`, the npm `_npx`
+  cache that holds the registered launcher was removed. Re-run
+  `npx -y rea-agents@latest setup --client opencode --skill` to restore it,
+  then reload/restart OpenCode. On OpenCode v2.6.7, saving
+  `~/.config/opencode/opencode.json` reloads MCP servers; if a server still
+  shows the old error, restart OpenCode.
+- Update REA later by rerunning
+  `npx -y rea-agents@latest setup --client opencode --skill` (or with `--yes`).
 
 ## 3. Browser and test tools
 
@@ -255,7 +362,8 @@ install exited 0 and wrote `~/.config/opencode/ecc-install-state.json`.
    - Do not add legacy top-level keys `agent`, `command`, `permission`, or
      `skills`; markdown commands/agents/skills are auto-discovered from
      `~/.config/opencode/{commands,agents,skills}`.
-   - Keep exactly the four MCP servers from §2. Do not merge ECC's
+   - Keep the five MCP servers from §2 (`next-devtools`, `context7`,
+     `chrome-devtools`, `playwright`, `rea`). Do not merge ECC's
      `mcp-configs/mcp-servers.json` chrome-devtools server; there must be only
      one chrome-devtools MCP.
 
@@ -274,7 +382,7 @@ install exited 0 and wrote `~/.config/opencode/ecc-install-state.json`.
 
    ```bash
    opencode debug agents   # 52 total agents; all 26 ECC config agents present
-   opencode mcp list       # all 4 MCP servers connected
+   opencode mcp list       # all 5 MCP servers connected (including rea)
    ```
 
    Direct plugin smoke check (Node import of
@@ -292,7 +400,8 @@ Counts observed after install and dedupe:
 - Commands: 106 markdown files (105 ECC + `/impeccable`); 105 loaded, with
   `astra-review.md` skipped (see below).
 - Skills: 327 directories in `~/.config/opencode/skills` (326 ECC + Impeccable)
-  and 33 in `~/.agents/skills`; zero name collisions remain.
+  and 34 in `~/.agents/skills` (33 curated + REA `reverse-engineer-anything`);
+  zero name collisions remain.
 - ECC files: 26 prompts, 326 scripts, 10 tools, 10 hook files, 5 plugin files,
   64 dist files.
 
@@ -325,14 +434,28 @@ the pre-install backup).
 - Before deploy: npm audit, Gitleaks, Semgrep, Trivy. ZAP only on test
   environments I am authorized to scan.
 - Report findings as Critical, High, Medium or Low.
+- Language / Formatting: reply in English or Banglish (Bangla written in Latin
+  script) only. Never output Bengali script in responses; the user's terminal
+  cannot render it legibly (broken shaping/matras). This applies to all replies,
+  including summaries and status updates.
+
+The exact global section added on 29 Dec 2026 (verified present in
+`~/.config/opencode/AGENTS.md`):
+
+```markdown
+## Language / Formatting
+- Reply in English or Banglish (Bangla written in Latin script) only.
+- Never output Bengali script in responses; the user's terminal cannot render it legibly (broken shaping/matras). This applies to all replies, including summaries and status updates.
+```
 
 ## 7. Final report
 
-Give me: installed, preserved, removed duplicates, resolved conflicts,
-MCP status, unsupported features, failures, and a before/after summary.
-Include exact verification counts/outputs and report environment failures honestly.
+Give me: installed (including REA version, tool count and MCP status), preserved,
+removed duplicates, resolved conflicts, MCP status, unsupported features,
+failures, and a before/after summary. Include exact verification
+counts/outputs and report environment failures honestly.
 
-## Appendix: research notes (stars checked 26 Dec 2026)
+## Appendix: research notes (stars checked 26 Dec 2026; REA added 29 Dec 2026)
 
 | Source | Stars | Decision |
 |---|---:|---|
@@ -358,6 +481,7 @@ Include exact verification counts/outputs and report environment failures honest
 | miqdadbadjuber/anti-slop | 11,888 | Skipped: overlaps with impeccable |
 | ciembor/agent-rules-books | 3,572 | Optional book-derived rules |
 | affaan-m/ECC | 329,089 | Installed with hooks (v2.2.3, full profile); 26 config agents, 19 markdown agents, 327 config skills after dedupe, 105/106 commands loaded |
+| morluto/rea | 514,617 | Installed 29 Dec 2026 (rea-agents 7.2.0): MCP server `rea` (288 tools) + skill `reverse-engineer-anything` v64; no native engines |
 | supabase/mcp | 3,075 | Stack-specific optional |
 | cloudflare/mcp-server-cloudflare | 4,555 | Stack-specific optional |
 | neondatabase/mcp-server-neon | 674 | Stack-specific optional |
